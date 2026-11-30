@@ -10,6 +10,8 @@ Core delivery platform Node.js Frontend Template.
   - [Node.js](#nodejs)
 - [Server-side Caching](#server-side-caching)
 - [Redis](#redis)
+- [Dashboard pages](#dashboard-pages)
+  - [Service health checks](#service-health-checks)
 - [Local Development](#local-development)
   - [Setup](#setup)
   - [Development](#development)
@@ -58,6 +60,59 @@ matches the service name. e.g. `my-service` will have access to everything in Re
 
 If your service does not require a session cache to be shared between instances or if you don't require Redis, you can
 disable setting `SESSION_CACHE_ENGINE=false` or changing the default value in `src/config/index.js`.
+
+## Dashboard pages
+
+| Page            | Path               |
+| --------------- | ------------------ |
+| Home            | `/`                |
+| Service health  | `/service-health`  |
+| Latest activity | `/latest-activity` |
+
+`/health` is the platform health check for this service and must not be removed.
+
+### Service health checks
+
+The Service health page calls each configured service's health endpoint from the server, in parallel, and shows its
+status. Service URLs and error details are only logged; the browser just sees the display name and status. The
+services are set in [src/config/config.js](src/config/config.js) (`healthChecks.services`) and default to:
+
+| Name                    | URL                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| Trade Gateway           | `https://trade-gateway.{environment}.cdp-int.defra.cloud/health/all`           |
+| Trade Gateway Publisher | `https://trade-gateway-publisher.{environment}.cdp-int.defra.cloud/health/all` |
+
+`{environment}` is replaced with the `ENVIRONMENT` variable that CDP sets (`dev`, `test`, `prod` and so on).
+
+To change or add services, set `HEALTH_CHECKS_SERVICES` to a JSON list of `name` and `url`. The app won't start if
+the list is invalid.
+
+```bash
+HEALTH_CHECKS_SERVICES='[
+  { "name": "Trade Gateway", "url": "https://trade-gateway.{environment}.cdp-int.defra.cloud/health/all" },
+  { "name": "Another service", "url": "https://another-service.{environment}.cdp-int.defra.cloud/health" }
+]'
+```
+
+| Setting                               | Default | Purpose                                                                |
+| ------------------------------------- | ------- | ---------------------------------------------------------------------- |
+| `HEALTH_CHECKS_TIMEOUT_MS`            | `5000`  | How long to wait for each service                                      |
+| `HEALTH_CHECKS_DEGRADED_THRESHOLD_MS` | `1000`  | Healthy responses slower than this show as degraded                    |
+| `HEALTH_CHECKS_CACHE_TTL_MS`          | `20000` | How long results are reused before checking again (`0` turns this off) |
+
+How a response is read:
+
+- A non-2xx response shows as unavailable.
+- A 2xx response is healthy unless the body says otherwise: plain text (`Healthy`, `Degraded`, `Unhealthy`) or JSON
+  with a `status` property, as ASP.NET Core health checks return.
+- If the JSON has `results` (as trade-gateway-publisher's `/health/all` does) or `entries`, the page names the
+  dependencies that aren't healthy, for example "Degraded: service-bus".
+- No response within the timeout, or a connection error, shows as unavailable.
+
+The `x-cdp-request-id` header is passed on to the services, so requests can be traced across them.
+
+When running locally with `npm run dev`, the services point at fake endpoints under `/dev/fake-services`, which are
+only registered in development.
 
 ## Proxy
 

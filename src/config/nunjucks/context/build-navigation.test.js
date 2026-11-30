@@ -11,29 +11,43 @@ describe('#buildNavigation', () => {
     ).toEqual([
       {
         current: false,
-        text: 'Home',
-        href: '/'
+        text: 'Service health',
+        href: '/service-health'
       },
       {
         current: false,
-        text: 'About',
-        href: '/about'
+        text: 'Latest activity',
+        href: '/latest-activity'
       }
     ])
   })
 
-  test('Should provide expected highlighted navigation details', () => {
-    expect(buildNavigation(mockRequest({ path: '/' }))).toEqual([
+  test('Should highlight the current page', () => {
+    expect(buildNavigation(mockRequest({ path: '/service-health' }))).toEqual([
       {
         current: true,
-        text: 'Home',
-        href: '/'
+        text: 'Service health',
+        href: '/service-health'
       },
       {
         current: false,
-        text: 'About',
-        href: '/about'
+        text: 'Latest activity',
+        href: '/latest-activity'
       }
     ])
+  })
+
+  test('Should highlight a section for pages below it', () => {
+    const navigation = buildNavigation(
+      mockRequest({ path: '/latest-activity/123' })
+    )
+
+    expect(navigation.map((item) => item.current)).toEqual([false, true])
+  })
+
+  test('Should not highlight anything on the home page', () => {
+    const navigation = buildNavigation(mockRequest({ path: '/' }))
+
+    expect(navigation.every((item) => !item.current)).toBe(true)
   })
 })

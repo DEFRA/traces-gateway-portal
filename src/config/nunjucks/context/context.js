@@ -30,7 +30,7 @@ export function context(request) {
 
   return {
     assetPath: `${assetPath}/assets`,
-    serviceName: config.get('serviceName'),
+    serviceName: config.get('serviceDisplayName'),
     serviceUrl: '/',
     cookieName: config.get('cookieConsent.name'),
     googleTagManagerKey,
