@@ -15,6 +15,58 @@ const isDevelopment = process.env.NODE_ENV === 'development'
 
 convict.addFormats(convictFormatWithValidator)
 
+/**
+ * A list of services to show on the Service health page: [{ "name": "...", "url": "..." }].
+ * Can be set as JSON in an environment variable. "{environment}" in a URL is replaced with the CDP environment.
+ */
+convict.addFormat({
+  name: 'health-check-services',
+  validate(services) {
+    if (!Array.isArray(services)) {
+      throw new TypeError('must be an array of { name, url } objects')
+    }
+
+    services.forEach((service, index) => {
+      if (typeof service?.name !== 'string' || service.name.trim() === '') {
+        throw new TypeError(`entry ${index} must have a name`)
+      }
+
+      if (
+        typeof service.url !== 'string' ||
+        !/^https?:\/\/\S+$/i.test(service.url)
+      ) {
+        throw new TypeError(`entry ${index} must have an http(s) url`)
+      }
+    })
+  },
+  coerce(value) {
+    return typeof value === 'string' ? JSON.parse(value) : value
+  }
+})
+
+const localPort = process.env.PORT ?? 3000
+const healthCheckServices = isDevelopment
+  ? [
+      {
+        name: 'Trade Gateway',
+        url: `http://localhost:${localPort}/dev/fake-services/trade-gateway/health/all`
+      },
+      {
+        name: 'Trade Gateway Publisher',
+        url: `http://localhost:${localPort}/dev/fake-services/trade-gateway-publisher/health/all`
+      }
+    ]
+  : [
+      {
+        name: 'Trade Gateway',
+        url: 'https://trade-gateway.{environment}.cdp-int.defra.cloud/health/all'
+      },
+      {
+        name: 'Trade Gateway Publisher',
+        url: 'https://trade-gateway-publisher.{environment}.cdp-int.defra.cloud/health/all'
+      }
+    ]
+
 export const config = convict({
   serviceVersion: {
     doc: 'The service version, this variable is injected into your docker container in CDP environments',
@@ -45,6 +97,26 @@ export const config = convict({
     doc: 'Applications Service Name',
     format: String,
     default: 'traces-gateway-portal'
+  },
+  serviceDisplayName: {
+    doc: 'Service name shown to users, in the header and page titles',
+    format: String,
+    default: 'Traces Gateway Portal'
+  },
+  cdpEnvironment: {
+    doc: 'The CDP environment the app is running in. With the value "local" the app is running locally.',
+    format: [
+      'local',
+      'infra-dev',
+      'management',
+      'dev',
+      'test',
+      'perf-test',
+      'ext-test',
+      'prod'
+    ],
+    default: 'local',
+    env: 'ENVIRONMENT'
   },
   root: {
     doc: 'Project root',
@@ -205,6 +277,32 @@ export const config = convict({
       doc: 'Use a cache and recompile templates each time',
       format: Boolean,
       default: isDevelopment
+    }
+  },
+  healthChecks: {
+    services: {
+      doc: 'Services shown on the Service health page, as JSON: [{ "name": "Display name", "url": "https://..." }]',
+      format: 'health-check-services',
+      default: healthCheckServices,
+      env: 'HEALTH_CHECKS_SERVICES'
+    },
+    timeoutMs: {
+      doc: 'How long to wait for each service before showing it as unavailable',
+      format: 'nat',
+      default: 5000,
+      env: 'HEALTH_CHECKS_TIMEOUT_MS'
+    },
+    degradedThresholdMs: {
+      doc: 'A healthy response slower than this is shown as degraded',
+      format: 'nat',
+      default: 1000,
+      env: 'HEALTH_CHECKS_DEGRADED_THRESHOLD_MS'
+    },
+    cacheTtlMs: {
+      doc: 'How long results are reused before the services are checked again. 0 turns caching off.',
+      format: 'nat',
+      default: 20000,
+      env: 'HEALTH_CHECKS_CACHE_TTL_MS'
     }
   },
   tracing: {

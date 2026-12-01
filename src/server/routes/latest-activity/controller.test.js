@@ -1,7 +1,9 @@
+import { load } from 'cheerio'
+
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
-describe('#aboutController', () => {
+describe('#latestActivityController', () => {
   let server
 
   beforeAll(async () => {
@@ -13,13 +15,18 @@ describe('#aboutController', () => {
     await server.stop({ timeout: 0 })
   })
 
-  test('Should provide expected response', async () => {
+  test('Should show the Latest activity page', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
-      url: '/about'
+      url: '/latest-activity'
     })
+    const $ = load(result)
 
-    expect(result).toEqual(expect.stringContaining('About |'))
     expect(statusCode).toBe(statusCodes.ok)
+    expect($('title').text()).toContain('Latest activity |')
+    expect($('h1').text().trim()).toBe('Latest activity')
+    expect(
+      $('.govuk-service-navigation__item--active').text().trim()
+    ).toContain('Latest activity')
   })
 })

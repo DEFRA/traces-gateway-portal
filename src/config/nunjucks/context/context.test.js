@@ -62,17 +62,17 @@ describe('context and cache', () => {
           getAssetPath: expect.any(Function),
           navigation: [
             {
-              current: true,
-              text: 'Home',
-              href: '/'
+              current: false,
+              text: 'Service health',
+              href: '/service-health'
             },
             {
               current: false,
-              text: 'About',
-              href: '/about'
+              text: 'Latest activity',
+              href: '/latest-activity'
             }
           ],
-          serviceName: 'traces-gateway-portal',
+          serviceName: 'Traces Gateway Portal',
           serviceUrl: '/'
         })
       })
@@ -151,17 +151,17 @@ describe('context and cache', () => {
           getAssetPath: expect.any(Function),
           navigation: [
             {
-              current: true,
-              text: 'Home',
-              href: '/'
+              current: false,
+              text: 'Service health',
+              href: '/service-health'
             },
             {
               current: false,
-              text: 'About',
-              href: '/about'
+              text: 'Latest activity',
+              href: '/latest-activity'
             }
           ],
-          serviceName: 'traces-gateway-portal',
+          serviceName: 'Traces Gateway Portal',
           serviceUrl: '/'
         })
       })

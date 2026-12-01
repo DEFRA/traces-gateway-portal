@@ -1,17 +1,20 @@
 {% extends 'layouts/page.njk' %}
 
 {% block content %}
-  {{ appHeading({
-    text: heading,
-    caption: "traces-gateway-portal"
-  }) }}
-
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
-      <div class="govuk-body" data-testid="app-page-body">
-        <p></p>
-      </div>
+      <h1 class="govuk-heading-xl">{{ serviceName }}</h1>
+      <p class="govuk-body-l">Check the health of the Trade Gateway services and see their latest activity.</p>
+
+      <h2 class="govuk-heading-m">
+        <a class="govuk-link" href="/service-health">Service health</a>
+      </h2>
+      <p class="govuk-body">See whether each service is up and responding, and which of its dependencies have problems.</p>
+
+      <h2 class="govuk-heading-m">
+        <a class="govuk-link" href="/latest-activity">Latest activity</a>
+      </h2>
+      <p class="govuk-body">See the most recent activity across the services.</p>
     </div>
   </div>
-
 {% endblock %}

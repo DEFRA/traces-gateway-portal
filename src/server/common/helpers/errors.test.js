@@ -23,7 +23,7 @@ describe('#errors', () => {
     })
 
     expect(result).toEqual(
-      expect.stringContaining('Page not found | traces-gateway-portal')
+      expect.stringContaining('Page not found | Traces Gateway Portal')
     )
     expect(statusCode).toBe(statusCodes.notFound)
   })

@@ -60,6 +60,8 @@ services:
       SESSION_COOKIE_SECURE: false
       USE_SINGLE_INSTANCE_CACHE: true
       REDIS_TLS: false
+      # Services on the Service health page. The cdp-int defaults aren't reachable locally, e.g.:
+      # HEALTH_CHECKS_SERVICES: '[{"name":"Trade Gateway","url":"http://trade-gateway:8085/health/all"}]'
     networks:
       - cdp-tenant
 
