@@ -70,6 +70,11 @@ describe('context and cache', () => {
               current: false,
               text: 'Latest activity',
               href: '/latest-activity'
+            },
+            {
+              current: false,
+              text: 'TRACES',
+              href: '/traces'
             }
           ],
           serviceName: 'Traces Gateway Portal',
@@ -159,6 +164,11 @@ describe('context and cache', () => {
               current: false,
               text: 'Latest activity',
               href: '/latest-activity'
+            },
+            {
+              current: false,
+              text: 'TRACES',
+              href: '/traces'
             }
           ],
           serviceName: 'Traces Gateway Portal',

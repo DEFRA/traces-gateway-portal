@@ -12,9 +12,11 @@ Core delivery platform Node.js Frontend Template.
 - [Redis](#redis)
 - [Dashboard pages](#dashboard-pages)
   - [Service health checks](#service-health-checks)
+  - [Synchronising a TRACES document](#synchronising-a-traces-document)
 - [Local Development](#local-development)
   - [Setup](#setup)
   - [Development](#development)
+  - [Running against trade-gateway-local-environment](#running-against-trade-gateway-local-environment)
   - [Production](#production)
   - [Npm scripts](#npm-scripts)
   - [Update dependencies](#update-dependencies)
@@ -68,13 +70,16 @@ disable setting `SESSION_CACHE_ENGINE=false` or changing the default value in `s
 | Home            | `/`                |
 | Service health  | `/service-health`  |
 | Latest activity | `/latest-activity` |
+| TRACES          | `/traces`          |
 
 `/health` is the platform health check for this service and must not be removed.
 
 ### Service health checks
 
 The Service health page calls each configured service's health endpoint from the server, in parallel, and shows its
-status. Service URLs and error details are only logged; the browser just sees the display name and status. The
+status. The page loads straight away: services still being checked show as "Checking", and the page's script fetches
+each result from `/service-health/services/{index}` and fills it in as it arrives. Without JavaScript, the page links to
+`/service-health?wait=true`, which waits for every result before showing the page. Service URLs and error details are only logged; the browser just sees the display name and status. The
 services are set in [src/config/config.js](src/config/config.js) (`healthChecks.services`) and default to:
 
 | Name                    | URL                                                                            |
@@ -96,7 +101,7 @@ HEALTH_CHECKS_SERVICES='[
 
 | Setting                               | Default | Purpose                                                                |
 | ------------------------------------- | ------- | ---------------------------------------------------------------------- |
-| `HEALTH_CHECKS_TIMEOUT_MS`            | `5000`  | How long to wait for each service                                      |
+| `HEALTH_CHECKS_TIMEOUT_MS`            | `60000` | How long to wait for each service                                      |
 | `HEALTH_CHECKS_DEGRADED_THRESHOLD_MS` | `1000`  | Healthy responses slower than this show as degraded                    |
 | `HEALTH_CHECKS_CACHE_TTL_MS`          | `20000` | How long results are reused before checking again (`0` turns this off) |
 
@@ -111,8 +116,29 @@ How a response is read:
 
 The `x-cdp-request-id` header is passed on to the services, so requests can be traced across them.
 
-When running locally with `npm run dev`, the services point at fake endpoints under `/dev/fake-services`, which are
-only registered in development.
+When running locally with `npm run dev`, the services point at
+[trade-gateway-local-environment](#running-against-trade-gateway-local-environment).
+
+### Synchronising a TRACES document
+
+The TRACES page asks trade-gateway-publisher to retrieve one document from TRACES and publish it again. The endpoint is
+chosen from the start of the reference:
+
+| Reference starts with                          | Endpoint called                   |
+| ---------------------------------------------- | --------------------------------- |
+| `CHED` (covers CHEDA, CHEDD, CHEDP and CHEDPP) | `GET {publisher}/jobs/ched/{id}`  |
+| `ITAHC`                                        | `GET {publisher}/jobs/itahc/{id}` |
+
+The reference is trimmed and upper-cased first. To support another document type, add it to `documentTypes` in
+[traces-sync.js](src/server/common/helpers/traces-sync/traces-sync.js).
+
+| Setting                              | Default                                                             | Purpose                             |
+| ------------------------------------ | ------------------------------------------------------------------- | ----------------------------------- |
+| `TRADE_GATEWAY_PUBLISHER_URL`        | `https://trade-gateway-publisher.{environment}.cdp-int.defra.cloud` | Base URL of trade-gateway-publisher |
+| `TRADE_GATEWAY_PUBLISHER_TIMEOUT_MS` | `30000`                                                             | How long to wait for the publisher  |
+
+When running locally with `npm run dev`, this calls the publisher in
+[trade-gateway-local-environment](#running-against-trade-gateway-local-environment).
 
 ## Proxy
 
@@ -151,6 +177,32 @@ To run the application in `development` mode run:
 ```bash
 npm run dev
 ```
+
+In development the portal runs on <http://localhost:3001>, because port 3000 is taken by the TRACES NT stub in
+trade-gateway-local-environment.
+
+### Running against trade-gateway-local-environment
+
+In development the portal calls the services that
+[trade-gateway-local-environment](https://github.com/DEFRA/trade-gateway-local-environment) starts:
+
+| Service                 | Local URL               | Used by                     |
+| ----------------------- | ----------------------- | --------------------------- |
+| Trade Gateway           | <http://localhost:8080> | Service health              |
+| Trade Gateway Publisher | <http://localhost:8085> | Service health, TRACES page |
+
+Start the local environment, then the portal:
+
+```bash
+cd ../trade-gateway-local-environment
+docker compose up -d
+cd ../traces-gateway-portal
+npm run dev
+```
+
+If the local environment isn't running, the Service health page shows both services as unavailable. To point at
+something else, set `HEALTH_CHECKS_SERVICES` or `TRADE_GATEWAY_PUBLISHER_URL` in a `.env` file, which `npm run dev`
+reads.
 
 ### Production
 

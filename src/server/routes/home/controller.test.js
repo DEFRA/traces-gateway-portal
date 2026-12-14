@@ -34,6 +34,6 @@ describe('#homeController', () => {
       .map((_, link) => $(link).attr('href'))
       .get()
 
-    expect(links).toEqual(['/service-health', '/latest-activity'])
+    expect(links).toEqual(['/service-health', '/latest-activity', '/traces'])
   })
 })

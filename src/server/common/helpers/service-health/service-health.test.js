@@ -2,11 +2,13 @@ import { config } from '#/config/config.js'
 import {
   checkService,
   clearServicesHealthCache,
+  getCachedServicesHealth,
+  getServiceHealth,
   getServicesHealth,
   healthStatus,
-  interpretResponse,
-  resolveUrl
+  interpretResponse
 } from './service-health.js'
+import { resolveServiceUrl } from '#/server/common/helpers/resolve-service-url.js'
 
 const tradeGateway = {
   name: 'Trade Gateway',
@@ -45,9 +47,9 @@ describe('#serviceHealth', () => {
     config.set('cdpEnvironment', original.cdpEnvironment)
   })
 
-  describe('#resolveUrl', () => {
+  describe('#resolveServiceUrl', () => {
     test('Should put the CDP environment into the URL', () => {
-      expect(resolveUrl(tradeGateway.url)).toBe(
+      expect(resolveServiceUrl(tradeGateway.url)).toBe(
         'https://trade-gateway.dev.cdp-int.defra.cloud/health/all'
       )
     })
@@ -86,6 +88,20 @@ describe('#serviceHealth', () => {
           { name: 'redis', status: healthStatus.degraded }
         ]
       })
+    })
+
+    test('Should read results given as plain strings, as trade-gateway returns them', () => {
+      const body = JSON.stringify({
+        status: 'Unhealthy',
+        results: {
+          'SNS - CHED attachments': 'Healthy',
+          'S3 - CHED attachments': 'Unhealthy'
+        }
+      })
+
+      expect(interpretResponse(503, body).failingChecks).toEqual([
+        { name: 'S3 - CHED attachments', status: healthStatus.unhealthy }
+      ])
     })
 
     test('Should also read the "entries" format', () => {
@@ -185,7 +201,7 @@ describe('#serviceHealth', () => {
 
       expect(result).toMatchObject({
         status: healthStatus.unhealthy,
-        description: 'No response within 5 seconds',
+        description: 'No response within 60 seconds',
         responseTimeMs: null
       })
     })
@@ -229,6 +245,41 @@ describe('#serviceHealth', () => {
       await getServicesHealth()
 
       expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    test('Should share a check that is still running', async () => {
+      let respond
+      fetchMock.mockReturnValue(
+        new Promise((resolve) => {
+          respond = resolve
+        })
+      )
+
+      const first = getServiceHealth(tradeGateway)
+      const second = getServiceHealth(tradeGateway)
+      respond(mockResponse(200, 'Healthy'))
+
+      expect(await first).toBe(await second)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    test('Should only return finished results from the cache', async () => {
+      let respond
+      fetchMock.mockReturnValue(
+        new Promise((resolve) => {
+          respond = resolve
+        })
+      )
+
+      const check = getServiceHealth(tradeGateway)
+      expect(getCachedServicesHealth()).toEqual([null])
+
+      respond(mockResponse(200, 'Healthy'))
+      await check
+
+      expect(getCachedServicesHealth()).toEqual([
+        expect.objectContaining({ name: 'Trade Gateway', status: 'healthy' })
+      ])
     })
 
     test('Should check again each time when caching is off', async () => {

@@ -1,0 +1,13 @@
+{#
+  One row of the Service health table. Used by the page (routes/service-health/index.njk) and on its own by
+  /service-health/services/{index} (routes/service-health/row.njk), whose HTML the browser swaps in when a check
+  finishes.
+#}
+{% macro serviceHealthRow(row) %}
+<tr class="govuk-table__row" data-service-index="{{ row.index }}" data-status="{{ row.status }}"{% if row.problem %} data-problem="true"{% endif %}>
+  <th scope="row" class="govuk-table__header">{{ row.name }}</th>
+  <td class="govuk-table__cell"><strong class="govuk-tag govuk-tag--{{ row.tag.colour }}">{{ row.tag.text }}</strong></td>
+  <td class="govuk-table__cell govuk-table__cell--numeric">{{ row.responseTime }}</td>
+  <td class="govuk-table__cell">{{ row.details }}</td>
+</tr>
+{% endmacro %}

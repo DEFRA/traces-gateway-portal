@@ -44,16 +44,26 @@ convict.addFormat({
   }
 })
 
-const localPort = process.env.PORT ?? 3000
+/**
+ * In development (npm run dev) the services default to the ports that trade-gateway-local-environment publishes:
+ * trade-gateway on 8080 and trade-gateway-publisher on 8085. Its trade-tracesnt-stub takes port 3000, so this
+ * service listens on 3001 in development instead.
+ */
+const localEnvironment = {
+  port: 3001,
+  tradeGatewayUrl: 'http://localhost:8080',
+  tradeGatewayPublisherUrl: 'http://localhost:8085'
+}
+
 const healthCheckServices = isDevelopment
   ? [
       {
         name: 'Trade Gateway',
-        url: `http://localhost:${localPort}/dev/fake-services/trade-gateway/health/all`
+        url: `${localEnvironment.tradeGatewayUrl}/health/all`
       },
       {
         name: 'Trade Gateway Publisher',
-        url: `http://localhost:${localPort}/dev/fake-services/trade-gateway-publisher/health/all`
+        url: `${localEnvironment.tradeGatewayPublisherUrl}/health/all`
       }
     ]
   : [
@@ -66,6 +76,10 @@ const healthCheckServices = isDevelopment
         url: 'https://trade-gateway-publisher.{environment}.cdp-int.defra.cloud/health/all'
       }
     ]
+
+const tradeGatewayPublisherUrl = isDevelopment
+  ? localEnvironment.tradeGatewayPublisherUrl
+  : 'https://trade-gateway-publisher.{environment}.cdp-int.defra.cloud'
 
 export const config = convict({
   serviceVersion: {
@@ -82,9 +96,9 @@ export const config = convict({
     env: 'HOST'
   },
   port: {
-    doc: 'The port to bind.',
+    doc: 'The port to bind. 3001 in development, so it can run alongside trade-gateway-local-environment.',
     format: 'port',
-    default: 3000,
+    default: isDevelopment ? localEnvironment.port : 3000,
     env: 'PORT'
   },
   staticCacheTimeout: {
@@ -289,7 +303,7 @@ export const config = convict({
     timeoutMs: {
       doc: 'How long to wait for each service before showing it as unavailable',
       format: 'nat',
-      default: 5000,
+      default: 60000,
       env: 'HEALTH_CHECKS_TIMEOUT_MS'
     },
     degradedThresholdMs: {
@@ -303,6 +317,24 @@ export const config = convict({
       format: 'nat',
       default: 20000,
       env: 'HEALTH_CHECKS_CACHE_TTL_MS'
+    }
+  },
+  tradeGatewayPublisher: {
+    url: {
+      doc: 'Base URL of trade-gateway-publisher, used to synchronise TRACES documents. "{environment}" is replaced with the CDP environment.',
+      format(value) {
+        if (typeof value !== 'string' || !/^https?:\/\/\S+$/i.test(value)) {
+          throw new TypeError('must be an http(s) URL')
+        }
+      },
+      default: tradeGatewayPublisherUrl,
+      env: 'TRADE_GATEWAY_PUBLISHER_URL'
+    },
+    timeoutMs: {
+      doc: 'How long to wait for trade-gateway-publisher to accept a synchronise request',
+      format: 'nat',
+      default: 30000,
+      env: 'TRADE_GATEWAY_PUBLISHER_TIMEOUT_MS'
     }
   },
   tracing: {

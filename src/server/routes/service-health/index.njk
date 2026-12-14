@@ -1,7 +1,7 @@
 {% extends 'layouts/page.njk' %}
 
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
-{% from "govuk/components/table/macro.njk" import govukTable %}
+{% from "partials/service-health/row.njk" import serviceHealthRow %}
 
 {% block content %}
   <div class="govuk-grid-row">
@@ -11,30 +11,54 @@
       {% if not hasServices %}
         <p class="govuk-body">No services are set up to be checked.</p>
       {% else %}
-        {% if problemSummary %}
-          {{ govukNotificationBanner({
-            titleText: "Important",
-            html: '<p class="govuk-notification-banner__heading">' + problemSummary + '</p>'
-          }) }}
-        {% endif %}
+        <div data-module="app-service-health">
+          {# Rendered even when there are no problems yet, so the browser can show it once the checks finish. #}
+          <div data-service-health-banner{% if not problemSummary %} hidden{% endif %}>
+            {{ govukNotificationBanner({
+              titleText: "Important",
+              html: '<p class="govuk-notification-banner__heading" data-service-health-summary>' ~ (problemSummary | escape) ~ '</p>'
+            }) }}
+          </div>
 
-        <p class="govuk-body" data-testid="checked-at">
-          Last checked at {{ checkedAt | formatDate("HH:mm:ss 'on' d MMMM yyyy") }}.
-          <a class="govuk-link" href="/service-health">Check again</a>
-        </p>
+          <p class="govuk-body" data-testid="checked-at">
+            <span data-service-health-checked-at>
+              {%- if finished -%}
+                Last checked at {{ checkedAt | formatDate("HH:mm:ss 'on' d MMMM yyyy") }}.
+              {%- else -%}
+                Checking services. Results appear as each one responds.
+              {%- endif -%}
+            </span>
+            <a class="govuk-link" href="/service-health">Check again</a>
+          </p>
 
-        {{ govukTable({
-          caption: "Services",
-          captionClasses: "govuk-visually-hidden",
-          firstCellIsHeader: true,
-          head: [
-            { text: "Service" },
-            { text: "Status" },
-            { text: "Response time", format: "numeric" },
-            { text: "Details" }
-          ],
-          rows: rows
-        }) }}
+          {% if not finished %}
+            <noscript>
+              <p class="govuk-body">
+                <a class="govuk-link" href="/service-health?wait=true">Show the results</a>
+                (this can take up to a minute).
+              </p>
+            </noscript>
+          {% endif %}
+
+          <p class="govuk-visually-hidden" aria-live="polite" data-service-health-status></p>
+
+          <table class="govuk-table">
+            <caption class="govuk-table__caption govuk-visually-hidden">Services</caption>
+            <thead class="govuk-table__head">
+              <tr class="govuk-table__row">
+                <th scope="col" class="govuk-table__header">Service</th>
+                <th scope="col" class="govuk-table__header">Status</th>
+                <th scope="col" class="govuk-table__header govuk-table__header--numeric">Response time</th>
+                <th scope="col" class="govuk-table__header">Details</th>
+              </tr>
+            </thead>
+            <tbody class="govuk-table__body">
+              {% for row in rows %}
+                {{ serviceHealthRow(row) }}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
       {% endif %}
     </div>
   </div>
