@@ -1,0 +1,59 @@
+{% extends 'layouts/page.njk' %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if errorList %}
+        {{ govukErrorSummary({
+          titleText: "There is a problem",
+          errorList: errorList
+        }) }}
+      {% endif %}
+
+      {% if accepted %}
+        {{ govukNotificationBanner({
+          type: "success",
+          titleText: "Request accepted",
+          html: '<h3 class="govuk-notification-banner__heading">' ~ (accepted.documentType | escape) ~ ' ' ~ (accepted.reference | escape) ~ ' will be retrieved from TRACES</h3>' ~
+            '<p class="govuk-body">Trade Gateway Publisher has accepted the request and will publish the document again.</p>'
+        }) }}
+      {% endif %}
+
+      <h1 class="govuk-heading-l">TRACES</h1>
+
+      <h2 class="govuk-heading-m">Synchronise a document</h2>
+      <p class="govuk-body">Retrieve a single document from TRACES and publish it again. Enter a CHED, INTRA or ITAHC reference.</p>
+
+      <form method="post" action="/traces" novalidate>
+        <input type="hidden" name="crumb" value="{{ crumb }}">
+
+        {{ govukInput({
+          id: "reference",
+          name: "reference",
+          label: {
+            text: "Reference",
+            classes: "govuk-label--s"
+          },
+          hint: {
+            text: "For example, CHEDP.XI.2026.0000001 or INTRA.EU.XI.2026.0000001"
+          },
+          value: reference,
+          classes: "govuk-!-width-two-thirds",
+          spellcheck: false,
+          autocomplete: "off",
+          errorMessage: { text: errorMessage } if errorMessage
+        }) }}
+
+        {{ govukButton({
+          text: "Retrieve",
+          preventDoubleClick: true
+        }) }}
+      </form>
+    </div>
+  </div>
+{% endblock %}

@@ -10,11 +10,14 @@ Core delivery platform Node.js Frontend Template.
   - [Node.js](#nodejs)
 - [Server-side Caching](#server-side-caching)
 - [Redis](#redis)
+- [Code structure](#code-structure)
 - [Dashboard pages](#dashboard-pages)
   - [Service health checks](#service-health-checks)
+  - [Synchronising a TRACES document](#synchronising-a-traces-document)
 - [Local Development](#local-development)
   - [Setup](#setup)
   - [Development](#development)
+  - [Running against trade-gateway-local-environment](#running-against-trade-gateway-local-environment)
   - [Production](#production)
   - [Npm scripts](#npm-scripts)
   - [Update dependencies](#update-dependencies)
@@ -61,6 +64,14 @@ matches the service name. e.g. `my-service` will have access to everything in Re
 If your service does not require a session cache to be shared between instances or if you don't require Redis, you can
 disable setting `SESSION_CACHE_ENGINE=false` or changing the default value in `src/config/index.js`.
 
+## Code structure
+
+| Folder                      | What goes in it                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------- |
+| `src/server/routes`         | Routes, controllers and views, one folder per page                                 |
+| `src/server/services`       | What the portal does: calling trade-gateway-publisher to sync documents            |
+| `src/server/common/helpers` | Generic helpers that know nothing about the portal's features, for example logging |
+
 ## Dashboard pages
 
 | Page            | Path               |
@@ -68,6 +79,7 @@ disable setting `SESSION_CACHE_ENGINE=false` or changing the default value in `s
 | Home            | `/`                |
 | Service health  | `/service-health`  |
 | Latest activity | `/latest-activity` |
+| TRACES          | `/traces`          |
 
 `/health` is the platform health check for this service and must not be removed.
 
@@ -114,6 +126,27 @@ The `x-cdp-request-id` header is passed on to the services, so requests can be t
 When running locally with `npm run dev`, the services point at fake endpoints under `/dev/fake-services`, which are
 only registered in development.
 
+### Synchronising a TRACES document
+
+The TRACES page asks trade-gateway-publisher to retrieve one document from TRACES and publish it again. The endpoint is
+chosen from the start of the reference:
+
+| Reference starts with                          | Endpoint called              |
+| ---------------------------------------------- | ---------------------------- |
+| `CHED` (covers CHEDA, CHEDD, CHEDP and CHEDPP) | `GET {publisher}/ched/{id}`  |
+| `INTRA` or `ITAHC`                             | `GET {publisher}/itahc/{id}` |
+
+The reference is trimmed and upper-cased first. To support another document type, add it to `documentTypes` in
+[traces-publisher.js](src/server/services/traces-publisher.js).
+
+| Setting                              | Default                                                             | Purpose                             |
+| ------------------------------------ | ------------------------------------------------------------------- | ----------------------------------- |
+| `TRADE_GATEWAY_PUBLISHER_URL`        | `https://trade-gateway-publisher.{environment}.cdp-int.defra.cloud` | Base URL of trade-gateway-publisher |
+| `TRADE_GATEWAY_PUBLISHER_TIMEOUT_MS` | `30000`                                                             | How long to wait for the publisher  |
+
+When running locally with `npm run dev`, this calls the publisher in
+[trade-gateway-local-environment](#running-against-trade-gateway-local-environment).
+
 ## Proxy
 
 We are using forward-proxy which is set up by default. Services are automatically configured with the proxy environment variables when deployed.
@@ -151,6 +184,24 @@ To run the application in `development` mode run:
 ```bash
 npm run dev
 ```
+
+In development the portal runs on <http://localhost:3001>, because port 3000 is taken by the TRACES NT stub in
+trade-gateway-local-environment.
+
+### Running against trade-gateway-local-environment
+
+In development the TRACES page calls the publisher that
+[trade-gateway-local-environment](https://github.com/DEFRA/trade-gateway-local-environment) starts, at
+<http://localhost:8085>. Start the local environment, then the portal:
+
+```bash
+cd ../trade-gateway-local-environment
+docker compose up -d
+cd ../traces-gateway-portal
+npm run dev
+```
+
+To point at something else, set `TRADE_GATEWAY_PUBLISHER_URL` in a `.env` file, which `npm run dev` reads.
 
 ### Production
 

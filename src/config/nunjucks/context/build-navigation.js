@@ -12,6 +12,11 @@ export function buildNavigation(request) {
       text: 'Latest activity',
       href: '/latest-activity',
       current: isCurrent(request, '/latest-activity')
+    },
+    {
+      text: 'TRACES',
+      href: '/traces',
+      current: isCurrent(request, '/traces')
     }
   ]
 }

@@ -18,6 +18,11 @@ describe('#buildNavigation', () => {
         current: false,
         text: 'Latest activity',
         href: '/latest-activity'
+      },
+      {
+        current: false,
+        text: 'TRACES',
+        href: '/traces'
       }
     ])
   })
@@ -33,6 +38,11 @@ describe('#buildNavigation', () => {
         current: false,
         text: 'Latest activity',
         href: '/latest-activity'
+      },
+      {
+        current: false,
+        text: 'TRACES',
+        href: '/traces'
       }
     ])
   })
@@ -42,7 +52,7 @@ describe('#buildNavigation', () => {
       mockRequest({ path: '/latest-activity/123' })
     )
 
-    expect(navigation.map((item) => item.current)).toEqual([false, true])
+    expect(navigation.map((item) => item.current)).toEqual([false, true, false])
   })
 
   test('Should not highlight anything on the home page', () => {
