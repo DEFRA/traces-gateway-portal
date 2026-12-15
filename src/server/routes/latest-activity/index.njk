@@ -1,15 +1,57 @@
 {% extends 'layouts/page.njk' %}
 
 {% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+{% from "govuk/components/table/macro.njk" import govukTable %}
 
 {% block content %}
   <div class="govuk-grid-row">
-    <div class="govuk-grid-column-two-thirds">
+    <div class="govuk-grid-column-full">
       <h1 class="govuk-heading-xl">Latest activity</h1>
 
-      {{ govukInsetText({
-        text: "There is no activity to show yet."
-      }) }}
+      {% if unavailable %}
+        {{ govukInsetText({
+          text: "The latest activity could not be retrieved from Trade Gateway Publisher. Try again later."
+        }) }}
+      {% else %}
+        {% if pollingRows.length %}
+          {{ govukTable({
+            caption: "Polling",
+            captionClasses: "govuk-table__caption--m",
+            firstCellIsHeader: true,
+            attributes: { "data-testid": "polling" },
+            head: [
+              { text: "Data type" },
+              { text: "Last polled" },
+              { text: "Last retrieved data" },
+              { text: "Last failed" }
+            ],
+            rows: pollingRows
+          }) }}
+        {% else %}
+          <h2 class="govuk-heading-m">Polling</h2>
+          <p class="govuk-body">There is no polling activity to show yet.</p>
+        {% endif %}
+
+        {% if publishingRows.length %}
+          {{ govukTable({
+            caption: "Publishing",
+            captionClasses: "govuk-table__caption--m",
+            firstCellIsHeader: true,
+            attributes: { "data-testid": "publishing" },
+            head: [
+              { text: "Name" },
+              { text: "Queue or topic" },
+              { text: "Transport" },
+              { text: "Last published" },
+              { text: "Last failed" }
+            ],
+            rows: publishingRows
+          }) }}
+        {% else %}
+          <h2 class="govuk-heading-m">Publishing</h2>
+          <p class="govuk-body">There is no publishing activity to show yet.</p>
+        {% endif %}
+      {% endif %}
     </div>
   </div>
 {% endblock %}
