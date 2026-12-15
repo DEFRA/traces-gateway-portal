@@ -126,6 +126,13 @@ The `x-cdp-request-id` header is passed on to the services, so requests can be t
 When running locally with `npm run dev`, the services point at fake endpoints under `/dev/fake-services`, which are
 only registered in development.
 
+### Latest activity
+
+The Latest activity page shows the response from `GET {publisher}/health/activity`: when trade-gateway-publisher last
+polled TRACES for each data type, and when it last published to each queue or topic. It uses
+`TRADE_GATEWAY_PUBLISHER_URL` (below) and waits for `HEALTH_CHECKS_TIMEOUT_MS`. If the activity can't be retrieved, the
+page says so and the reason is logged.
+
 ### Synchronising a TRACES document
 
 The TRACES page asks trade-gateway-publisher to retrieve one document from TRACES and publish it again. The endpoint is
@@ -190,7 +197,7 @@ trade-gateway-local-environment.
 
 ### Running against trade-gateway-local-environment
 
-In development the TRACES page calls the publisher that
+In development the TRACES and Latest activity pages call the publisher that
 [trade-gateway-local-environment](https://github.com/DEFRA/trade-gateway-local-environment) starts, at
 <http://localhost:8085>. Start the local environment, then the portal:
 
