@@ -2,16 +2,18 @@ import { statusCodes } from '#/server/common/constants/status-codes.js'
 import {
   documentTypes,
   findDocumentType,
-  requestSync,
+  syncDocument,
   syncOutcome
-} from '#/server/common/helpers/traces-sync/traces-sync.js'
+} from '#/server/services/traces-publisher.js'
 
 const pageTitle = 'TRACES'
 const view = 'traces/index'
 const acceptedFlashKey = 'tracesSyncAccepted'
 const maxReferenceLength = 50
 const allowedCharacters = /^[A-Z0-9._-]+$/i
-const prefixList = documentTypes.map((type) => type.prefix).join(' or ')
+const prefixList = new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(
+  documentTypes.map((type) => type.prefix)
+)
 
 export const tracesController = {
   handler(request, h) {
@@ -33,7 +35,7 @@ export const tracesSyncController = {
       return showError(h, reference, invalid, statusCodes.badRequest)
     }
 
-    const outcome = await requestSync(documentType, reference)
+    const outcome = await syncDocument(documentType, reference)
 
     if (outcome === syncOutcome.notFound) {
       return showError(

@@ -8,11 +8,13 @@ import { statusCodes } from '#/server/common/constants/status-codes.js'
 /**
  * The kinds of TRACES document that trade-gateway-publisher can synchronise, worked out from the start of the
  * reference. CHED references start CHEDA, CHEDD, CHEDP or CHEDPP, so "CHED" covers them all.
+ * Intra-trade certificates (ITAHCs) have references starting INTRA in TRACES; ITAHC is accepted too.
  * To support another document type, add it here.
  */
 export const documentTypes = Object.freeze([
-  { prefix: 'CHED', name: 'CHED', path: 'jobs/ched' },
-  { prefix: 'ITAHC', name: 'ITAHC', path: 'jobs/itahc' }
+  { prefix: 'CHED', name: 'CHED', path: 'ched' },
+  { prefix: 'INTRA', name: 'INTRA', path: 'itahc' },
+  { prefix: 'ITAHC', name: 'ITAHC', path: 'itahc' }
 ])
 
 export const syncOutcome = Object.freeze({
@@ -37,7 +39,7 @@ export function findDocumentType(reference) {
  * @param {string} reference
  * @returns {Promise<string>} one of syncOutcome
  */
-export async function requestSync(documentType, reference) {
+export async function syncDocument(documentType, reference) {
   const logger = createLogger()
   const baseUrl = resolveServiceUrl(
     config.get('tradeGatewayPublisher.url')

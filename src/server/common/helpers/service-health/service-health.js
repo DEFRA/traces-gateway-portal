@@ -2,7 +2,6 @@ import { withTraceId } from '@defra/hapi-tracing'
 
 import { config } from '#/config/config.js'
 import { createLogger } from '#/server/common/helpers/logging/logger.js'
-import { resolveServiceUrl } from '#/server/common/helpers/resolve-service-url.js'
 
 export const healthStatus = Object.freeze({
   healthy: 'healthy',
@@ -10,80 +9,39 @@ export const healthStatus = Object.freeze({
   unhealthy: 'unhealthy'
 })
 
-/**
- * One entry per service: { promise, result, expiresAt }. While a check is running, expiresAt is Infinity so
- * every request joins the same check; once it finishes, the result is kept for healthChecks.cacheTtlMs.
- */
-const cache = new Map()
+const environmentToken = /\{environment\}/gi
 
-/** @returns {Array<{ name: string, url: string }>} */
-export function getServices() {
-  return config.get('healthChecks.services')
-}
+let cached = null
 
 /**
- * Checks one service from the server, reusing a running or recent check.
- * Results are cached for healthChecks.cacheTtlMs so page views don't hammer the services.
- * Service URLs and error details are logged but never returned for display.
- * @param {{ name: string, url: string }} service
- * @returns {Promise<ServiceHealth>}
- */
-export function getServiceHealth(service) {
-  const key = cacheKey(service)
-  const existing = cache.get(key)
-
-  if (existing && existing.expiresAt > Date.now()) {
-    return existing.promise
-  }
-
-  const entry = { promise: null, result: null, expiresAt: Infinity }
-  entry.promise = checkService(service).then(
-    (result) => {
-      entry.result = result
-      entry.expiresAt = Date.now() + config.get('healthChecks.cacheTtlMs')
-      return result
-    },
-    (error) => {
-      // Don't keep a failed check: the next request tries again.
-      if (cache.get(key) === entry) {
-        cache.delete(key)
-      }
-      throw error
-    }
-  )
-  cache.set(key, entry)
-
-  return entry.promise
-}
-
-/**
- * Checks every configured service, in parallel.
+ * Checks every service in the healthChecks.services config, in parallel, from the server.
+ * Results are cached for healthChecks.cacheTtlMs so page views don't hammer the services; concurrent requests
+ * share one set of checks. Service URLs and error details are logged but never returned for display.
  * @returns {Promise<Array<ServiceHealth>>}
  */
 export function getServicesHealth() {
-  return Promise.all(getServices().map((service) => getServiceHealth(service)))
-}
-
-/**
- * The finished, still-fresh result for each configured service, or null where there isn't one yet.
- * Doesn't start any checks.
- * @returns {Array<ServiceHealth|null>}
- */
-export function getCachedServicesHealth() {
+  const ttl = config.get('healthChecks.cacheTtlMs')
   const now = Date.now()
 
-  return getServices().map((service) => {
-    const entry = cache.get(cacheKey(service))
-    return entry?.result && entry.expiresAt > now ? entry.result : null
+  if (cached && cached.expiresAt > now) {
+    return cached.results
+  }
+
+  const results = Promise.all(
+    config.get('healthChecks.services').map((service) => checkService(service))
+  )
+
+  cached = { results, expiresAt: now + ttl }
+  // Don't keep a failed batch: the next request tries again.
+  results.catch(() => {
+    cached = null
   })
+
+  return results
 }
 
 export function clearServicesHealthCache() {
-  cache.clear()
-}
-
-function cacheKey(service) {
-  return `${service.name}\n${service.url}`
+  cached = null
 }
 
 /**
@@ -94,7 +52,7 @@ export async function checkService(service) {
   const logger = createLogger()
   const timeoutMs = config.get('healthChecks.timeoutMs')
   const degradedThresholdMs = config.get('healthChecks.degradedThresholdMs')
-  const url = resolveServiceUrl(service.url)
+  const url = resolveUrl(service.url)
   const started = performance.now()
 
   const result = (status, description, responseTimeMs) => ({
@@ -154,14 +112,17 @@ export async function checkService(service) {
   }
 }
 
+export function resolveUrl(url) {
+  return url.replace(environmentToken, config.get('cdpEnvironment'))
+}
+
 /**
  * Works out a status from a health endpoint's response.
  * - A non-2xx response is unhealthy.
  * - A 2xx response is healthy unless the body reports otherwise: ASP.NET Core health checks return plain text
  *   ("Healthy", "Degraded", "Unhealthy") or JSON with a "status" property.
- * - JSON with "results" (trade-gateway and trade-gateway-publisher's /health/all) or "entries" (the common ASP.NET
- *   UI format) gives the status of each dependency, so the names of failing ones can be shown. Each one's status is
- *   either a string or an object with a "status" property.
+ * - JSON with "results" (trade-gateway-publisher's /health/all) or "entries" (the common ASP.NET UI format)
+ *   gives the status of each dependency, so the names of failing ones can be shown.
  * @param {number} httpStatus
  * @param {string} body
  * @returns {{ status: string, failingChecks: Array<{ name: string, status: string }> }}
@@ -178,10 +139,7 @@ export function interpretResponse(httpStatus, body) {
       const checks = json.results ?? json.entries
       if (checks && typeof checks === 'object') {
         for (const [name, check] of Object.entries(checks)) {
-          // trade-gateway gives each check as a string ("Healthy"); the publisher gives { status: "Healthy", ... }.
-          const checkStatus = toHealthStatus(
-            typeof check === 'string' ? check : check?.status
-          )
+          const checkStatus = toHealthStatus(check?.status)
           if (checkStatus && checkStatus !== healthStatus.healthy) {
             failingChecks.push({ name, status: checkStatus })
           }

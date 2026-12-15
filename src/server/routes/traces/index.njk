@@ -27,7 +27,7 @@
       <h1 class="govuk-heading-l">TRACES</h1>
 
       <h2 class="govuk-heading-m">Synchronise a document</h2>
-      <p class="govuk-body">Retrieve a single document from TRACES and publish it again. Enter a CHED or ITAHC reference.</p>
+      <p class="govuk-body">Retrieve a single document from TRACES and publish it again. Enter a CHED, INTRA or ITAHC reference.</p>
 
       <form method="post" action="/traces" novalidate>
         <input type="hidden" name="crumb" value="{{ crumb }}">
@@ -40,7 +40,7 @@
             classes: "govuk-label--s"
           },
           hint: {
-            text: "For example, CHEDP.GB.2025.1234567 or ITAHC.GB.2025.1234567"
+            text: "For example, CHEDP.XI.2026.0000001 or INTRA.EU.XI.2026.0000001"
           },
           value: reference,
           classes: "govuk-!-width-two-thirds",

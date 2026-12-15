@@ -74,8 +74,9 @@ describe('#tracesController', () => {
   })
 
   test.each([
-    ['CHEDP.GB.2025.1234567', 'jobs/ched/CHEDP.GB.2025.1234567', 'CHED'],
-    ['itahc.gb.2025.1234567', 'jobs/itahc/ITAHC.GB.2025.1234567', 'ITAHC']
+    ['CHEDP.GB.2025.1234567', 'ched/CHEDP.GB.2025.1234567', 'CHED'],
+    ['INTRA.EU.XI.2026.0000001', 'itahc/INTRA.EU.XI.2026.0000001', 'INTRA'],
+    ['itahc.gb.2025.1234567', 'itahc/ITAHC.GB.2025.1234567', 'ITAHC']
   ])(
     'Should send %s to %s and say it was accepted',
     async (reference, path, documentType) => {
@@ -103,7 +104,10 @@ describe('#tracesController', () => {
 
   test.each([
     ['', 'Enter a reference'],
-    ['GB.2025.1234567', 'Enter a reference that starts with CHED or ITAHC'],
+    [
+      'GB.2025.1234567',
+      'Enter a reference that starts with CHED, INTRA or ITAHC'
+    ],
     [
       'CHEDP/../health',
       'Reference must only include letters, numbers, full stops, hyphens and underscores'

@@ -45,25 +45,20 @@ convict.addFormat({
 })
 
 /**
- * In development (npm run dev) the services default to the ports that trade-gateway-local-environment publishes:
- * trade-gateway on 8080 and trade-gateway-publisher on 8085. Its trade-tracesnt-stub takes port 3000, so this
- * service listens on 3001 in development instead.
+ * trade-gateway-local-environment's trade-tracesnt-stub takes port 3000, so this service listens on 3001 in
+ * development to run alongside it.
  */
-const localEnvironment = {
-  port: 3001,
-  tradeGatewayUrl: 'http://localhost:8080',
-  tradeGatewayPublisherUrl: 'http://localhost:8085'
-}
-
+const defaultPort = isDevelopment ? 3001 : 3000
+const localPort = process.env.PORT ?? defaultPort
 const healthCheckServices = isDevelopment
   ? [
       {
         name: 'Trade Gateway',
-        url: `${localEnvironment.tradeGatewayUrl}/health/all`
+        url: `http://localhost:${localPort}/dev/fake-services/trade-gateway/health/all`
       },
       {
         name: 'Trade Gateway Publisher',
-        url: `${localEnvironment.tradeGatewayPublisherUrl}/health/all`
+        url: `http://localhost:${localPort}/dev/fake-services/trade-gateway-publisher/health/all`
       }
     ]
   : [
@@ -77,8 +72,9 @@ const healthCheckServices = isDevelopment
       }
     ]
 
+// In development this is the publisher that trade-gateway-local-environment starts.
 const tradeGatewayPublisherUrl = isDevelopment
-  ? localEnvironment.tradeGatewayPublisherUrl
+  ? 'http://localhost:8085'
   : 'https://trade-gateway-publisher.{environment}.cdp-int.defra.cloud'
 
 export const config = convict({
@@ -98,7 +94,7 @@ export const config = convict({
   port: {
     doc: 'The port to bind. 3001 in development, so it can run alongside trade-gateway-local-environment.',
     format: 'port',
-    default: isDevelopment ? localEnvironment.port : 3000,
+    default: defaultPort,
     env: 'PORT'
   },
   staticCacheTimeout: {
@@ -303,7 +299,7 @@ export const config = convict({
     timeoutMs: {
       doc: 'How long to wait for each service before showing it as unavailable',
       format: 'nat',
-      default: 60000,
+      default: 5000,
       env: 'HEALTH_CHECKS_TIMEOUT_MS'
     },
     degradedThresholdMs: {

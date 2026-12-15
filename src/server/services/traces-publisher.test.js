@@ -2,13 +2,13 @@ import { config } from '#/config/config.js'
 import {
   documentTypes,
   findDocumentType,
-  requestSync,
+  syncDocument,
   syncOutcome
-} from './traces-sync.js'
+} from './traces-publisher.js'
 
-const [ched, itahc] = documentTypes
+const [ched, intra] = documentTypes
 
-describe('#tracesSync', () => {
+describe('#tracesPublisher', () => {
   const original = {
     url: config.get('tradeGatewayPublisher.url'),
     cdpEnvironment: config.get('cdpEnvironment')
@@ -37,6 +37,7 @@ describe('#tracesSync', () => {
       ['CHEDA.GB.2025.1234567', 'CHED'],
       ['CHEDPP.GB.2025.1234567', 'CHED'],
       ['  chedd.gb.2025.1234567 ', 'CHED'],
+      ['INTRA.EU.XI.2026.0000001', 'INTRA'],
       ['ITAHC.GB.2025.1234567', 'ITAHC'],
       ['itahc.gb.2025.1234567', 'ITAHC']
     ])('%s is a %s', (reference, expected) => {
@@ -51,33 +52,33 @@ describe('#tracesSync', () => {
     )
   })
 
-  describe('#requestSync', () => {
+  describe('#syncDocument', () => {
     test('Should call the CHED job on the publisher with the trace header and a timeout', async () => {
       fetchMock.mockResolvedValue({ ok: true, status: 200 })
 
-      const outcome = await requestSync(ched, 'CHEDP.GB.2025.1234567')
+      const outcome = await syncDocument(ched, 'CHEDP.GB.2025.1234567')
 
       expect(outcome).toBe(syncOutcome.accepted)
       expect(fetchMock).toHaveBeenCalledWith(
-        'https://trade-gateway-publisher.dev.cdp-int.defra.cloud/jobs/ched/CHEDP.GB.2025.1234567',
+        'https://trade-gateway-publisher.dev.cdp-int.defra.cloud/ched/CHEDP.GB.2025.1234567',
         expect.objectContaining({ signal: expect.any(AbortSignal) })
       )
     })
 
-    test('Should call the ITAHC job for an ITAHC', async () => {
+    test('Should call the ITAHC endpoint for an INTRA', async () => {
       fetchMock.mockResolvedValue({ ok: true, status: 200 })
 
-      await requestSync(itahc, 'ITAHC.GB.2025.1234567')
+      await syncDocument(intra, 'INTRA.EU.XI.2026.0000001')
 
       expect(fetchMock.mock.calls[0][0]).toBe(
-        'https://trade-gateway-publisher.dev.cdp-int.defra.cloud/jobs/itahc/ITAHC.GB.2025.1234567'
+        'https://trade-gateway-publisher.dev.cdp-int.defra.cloud/itahc/INTRA.EU.XI.2026.0000001'
       )
     })
 
     test('Should report a document the publisher cannot find', async () => {
       fetchMock.mockResolvedValue({ ok: false, status: 404 })
 
-      expect(await requestSync(ched, 'CHEDP.GB.2025.1')).toBe(
+      expect(await syncDocument(ched, 'CHEDP.GB.2025.1')).toBe(
         syncOutcome.notFound
       )
     })
@@ -89,7 +90,7 @@ describe('#tracesSync', () => {
         text: () => Promise.resolve('{"title":"Error retrieving ched"}')
       })
 
-      expect(await requestSync(ched, 'CHEDP.GB.2025.1')).toBe(
+      expect(await syncDocument(ched, 'CHEDP.GB.2025.1')).toBe(
         syncOutcome.failed
       )
     })
@@ -100,10 +101,10 @@ describe('#tracesSync', () => {
       fetchMock.mockRejectedValueOnce(timeout)
       fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'))
 
-      expect(await requestSync(ched, 'CHEDP.GB.2025.1')).toBe(
+      expect(await syncDocument(ched, 'CHEDP.GB.2025.1')).toBe(
         syncOutcome.failed
       )
-      expect(await requestSync(ched, 'CHEDP.GB.2025.1')).toBe(
+      expect(await syncDocument(ched, 'CHEDP.GB.2025.1')).toBe(
         syncOutcome.failed
       )
     })
